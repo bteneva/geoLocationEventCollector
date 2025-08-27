@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+    <meta charset="UTF-8">
+    <title>Сигнал с локация</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+    <style>
+        #map { height: 300px; margin-bottom: 1em; }
+        form { display: flex; flex-direction: column; gap: 0.5em; }
+        textarea { resize: vertical; min-height: 60px; }
+    </style>
+</head>
+<body>
+<h1>Подай сигнал</h1>
+
+<div id="map"></div>
+
+<form id="reportForm">
+    <textarea name="message" placeholder="Опиши проблема..."></textarea>
+    <input type="hidden" name="latitude">
+    <input type="hidden" name="longitude">
+    <button type="submit">Изпрати</button>
+</form>
+
+<!-- Leaflet JS -->
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+<script>
+    const map = L.map('map').setView([42.6977, 23.3219], 13); // София по default
+
+    // Добавяме OpenStreetMap плочки
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+    }).addTo(map);
+
+    let marker;
+
+    // Вземаме GPS координати
+    if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+            (pos) => {
+                const lat = pos.coords.latitude;
+                const lon = pos.coords.longitude;
+
+                // Слагаме marker
+                marker = L.marker([lat, lon]).addTo(map).bindPopup("Тук съм!");
+                map.setView([lat, lon], 15);
+
+                // Попълваме скритите полета във формата
+                document.querySelector('input[name="latitude"]').value = lat;
+                document.querySelector('input[name="longitude"]').value = lon;
+            },
+            (err) => {
+                alert("Не успях да взема локация: " + err.message);
+            }
+        );
+    } else {
+        alert("Твоят браузър не поддържа GPS.");
+    }
+
+    // Хващаме submit на формата
+    document.getElementById('reportForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+
+        const formData = new FormData(e.target);
+        const data = Object.fromEntries(formData.entries());
+
+        console.log("Данни за изпращане:", data);
+        fetch("http://localhost:8080/reports", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(data)
+        })
+            .then(res => res.json())
+            .then(result => {
+                console.log("Успешно изпратено:", result);
+                alert("Сигналът е изпратен!");
+            })
+            .catch(err => {
+                console.error("Грешка при изпращане:", err);
+            });
+
+
+        alert(`Съобщение: ${data.message}\nЛокация: ${data.latitude}, ${data.longitude}`);
+
+        // Тук по-късно ще правим fetch() към бекенда
+    });
+</script>
+</body>
+</html>
